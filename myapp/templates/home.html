@@ -1,0 +1,161 @@
+﻿{% load static l10n %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dự đoán chất lượng rượu vang trắng</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+    <div class="topbar">
+        <div class="wrap topbar-inner">
+            <div class="brand">
+                <img src="{% static 'img/logo.svg' %}" alt="Logo">
+                <span>Dự đoán chất lượng rượu vang trắng</span>
+            </div>
+        </div>
+    </div>
+
+    <section class="hero">
+        <div class="wrap">
+            <h1>Đánh giá chất lượng rượu vang trắng</h1>
+            <p>Nhập 11 chỉ số hóa lý của mẫu rượu vang trắng để dự đoán điểm chất lượng (thang 3 – 9) bằng thuật toán Học máy cài đặt từ đầu.</p>
+        </div>
+    </section>
+
+    <main class="wrap main">
+        <div class="card">
+            <div class="card-header-row">
+                <div>
+                    <h2>Thông số hóa lý (11 đặc trưng)</h2>
+                    <p class="sub">Các ô đã được điền sẵn giá trị trung bình thực tế để kiểm thử nhanh.</p>
+                </div>
+                <div class="preset-group">
+                    <button type="button" class="preset-btn" onclick="applyPreset('high')">Mẫu rượu ngon (> 6.5)</button>
+                    <button type="button" class="preset-btn" onclick="applyPreset('medium')">Mẫu tiêu chuẩn (5.5 - 6.5)</button>
+                    <button type="button" class="preset-btn" onclick="applyPreset('low')">Mẫu chất lượng thấp (< 5.5)</button>
+                </div>
+            </div>
+
+            <div class="grid">
+                {% for f in feature_metadata %}
+                <div class="field">
+                    <label for="{{ f.id }}">{{ f.label }}</label>
+                    <input
+                        type="number"
+                        id="{{ f.id }}"
+                        data-key="{{ f.key }}"
+                        data-min="{{ f.min|unlocalize }}"
+                        data-max="{{ f.max|unlocalize }}"
+                        data-label="{{ f.label }}"
+                        value="{{ f.default|unlocalize }}"
+                        min="{{ f.min|unlocalize }}"
+                        max="{{ f.max|unlocalize }}"
+                        step="{{ f.step|unlocalize }}"
+                    >
+                    <div class="hint">Khoảng hợp lệ: {{ f.min|unlocalize }} – {{ f.max|unlocalize }} ({{ f.unit }})</div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="error" id="error-box"></div>
+            <button class="btn" id="submit" type="button">Dự đoán chất lượng rượu vang</button>
+
+            <div class="result" id="result-box">
+                <div class="score-box">
+                    <div class="label">Điểm chất lượng dự đoán (Thang 3 – 9)</div>
+                    <div class="score" id="res-score">--</div>
+                    <div><span class="tier-badge tier-medium" id="res-tier">--</span></div>
+                    <div class="desc" id="res-desc"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="footer">Đồ án Học máy - Dự đoán chất lượng rượu vang trắng (From Scratch)</div>
+
+    <script>
+        function csrf() {
+            const row = document.cookie.split('; ').find(r => r.startsWith('csrftoken='));
+            return row ? row.split('=')[1] : '';
+        }
+        const $ = id => document.getElementById(id);
+
+        const PRESETS = {
+            high: {
+                fixed_acidity: 6.6, volatile_acidity: 0.16, citric_acid: 0.40,
+                residual_sugar: 1.5, chlorides: 0.044, free_sulfur_dioxide: 48.0,
+                total_sulfur_dioxide: 143.0, density: 0.9912, pH: 3.54,
+                sulphates: 0.52, alcohol: 12.4
+            },
+            medium: {
+                fixed_acidity: 6.8, volatile_acidity: 0.28, citric_acid: 0.33,
+                residual_sugar: 5.9, chlorides: 0.046, free_sulfur_dioxide: 35.0,
+                total_sulfur_dioxide: 137.0, density: 0.9940, pH: 3.19,
+                sulphates: 0.49, alcohol: 10.6
+            },
+            low: {
+                fixed_acidity: 7.5, volatile_acidity: 0.64, citric_acid: 0.15,
+                residual_sugar: 11.2, chlorides: 0.078, free_sulfur_dioxide: 14.0,
+                total_sulfur_dioxide: 198.0, density: 0.9982, pH: 3.05,
+                sulphates: 0.42, alcohol: 9.1
+            }
+        };
+
+        function applyPreset(name) {
+            const p = PRESETS[name];
+            if (!p) return;
+            Object.keys(p).forEach(id => {
+                if ($(id)) $(id).value = p[id];
+            });
+            $('submit').click();
+        }
+
+        function showError(msg) {
+            const box = $('error-box');
+            box.textContent = msg;
+            box.style.display = 'block';
+            $('result-box').style.display = 'none';
+        }
+
+        $('submit').addEventListener('click', () => {
+            const inputs = document.querySelectorAll('.grid input[data-key]');
+            const payload = {};
+
+            for (const inp of inputs) {
+                const val = parseFloat(inp.value);
+                const min = parseFloat(inp.dataset.min);
+                const max = parseFloat(inp.dataset.max);
+                const label = inp.dataset.label;
+                if (isNaN(val) || val < min || val > max) {
+                    return showError(`Trường "${label}" phải nằm trong khoảng từ ${min} đến ${max}.`);
+                }
+                payload[inp.dataset.key] = val;
+            }
+            $('error-box').style.display = 'none';
+
+            fetch('/submit', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
+                body: JSON.stringify(payload)
+            })
+            .then(r => r.json().then(b => ({ok: r.ok, body: b})))
+            .then(({ok, body}) => {
+                if (!ok || body.status === 'Error') return showError(body.message || 'Dữ liệu không hợp lệ.');
+                const d = body.data;
+                $('res-score').textContent = d.predicted_quality.toFixed(2) + ' / 9.0';
+                const tierEl = $('res-tier');
+                tierEl.textContent = d.quality_tier;
+                tierEl.className = 'tier-badge ' + d.tier_badge_class;
+                $('res-desc').textContent = d.tier_description;
+                $('result-box').style.display = 'block';
+            })
+            .catch(() => showError('Không thể kết nối tới máy chủ.'));
+        });
+    </script>
+</body>
+</html>
+
+
+
