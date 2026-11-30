@@ -176,3 +176,23 @@
      - **Tránh con số "vô nghĩa":** Nói một mô hình đạt `RMSE = 0.7561` là vô nghĩa nếu không có mốc để so là tốt hơn cái gì.
      - **Tránh phức tạp hóa không cần thiết (Over-engineering):** Nếu mô hình đơn giản đã giải quyết tốt bài toán thì không cần dùng mô hình nặng nề tốn tài nguyên.
      - **Chuẩn hóa quy trình thử nghiệm khoa học:** Giúp đảm bảo bộ khung chia dữ liệu, chuẩn hóa và hàm đo `MAE`, `RMSE`, `R2` chạy đúng trước khi so sánh nhiều mô hình nâng cao hơn.
+
+## 14. Nếu thầy hỏi em xây dựng 2 thuật toán này như thế nào (chi tiết cài đặt trong code)?
+- **Ngày:** 2026-11-30
+- **Trả lời:**
+  Cả 2 thuật toán đều được cài đặt **100% từ đầu bằng NumPy** (không dùng `scikit-learn`) trong file `ml_algorithms.py` theo cấu trúc chuẩn `fit()` / `predict()`, chạy trên dữ liệu đã qua `WineDataPreprocessorScratch`, `train_test_split_scratch` (80/20) và `StandardScalerScratch`:
+  1. **Xây dựng `LinearRegressionScratch` (`ml_algorithms.py`):**
+     - **Khởi tạo (`__init__`, `fit`):** Khởi tạo vector trọng số `self.weights = np.zeros(n_features)` (`11` số `0`), `self.bias = 0.0`, cùng `learning_rate=0.05`, `n_iterations=2500`, `l2_penalty=1e-4`.
+     - **Vòng lặp Gradient Descent (`2.500` lần):**
+       1. Tính dự đoán `y_pred = np.dot(X_arr, self.weights) + self.bias`.
+       2. Tính sai số `errors = y_pred - y_arr` và lưu `mse_loss` vào `self.loss_history` để theo dõi hội tụ.
+       3. Tính đạo hàm riêng có phạt L2: `dw = (2.0 / n_samples) * np.dot(X_arr.T, errors) + 2.0 * self.l2_penalty * self.weights` và `db = (2.0 / n_samples) * np.sum(errors)`.
+       4. Cập nhật `self.weights -= lr * dw` và `self.bias -= lr * db`.
+     - **Dự đoán (`predict`):** Trả về `np.dot(X_arr, self.weights) + self.bias`.
+  2. **Xây dựng `KNNRegressorScratch` (`ml_algorithms.py`):**
+     - **Huấn luyện (`fit`):** Lưu toàn bộ `X_train_`, `y_train_` đã chuẩn hóa và tính sẵn bình phương chuẩn từng dòng `train_sq_norms_ = np.sum(X_train_ ** 2, axis=1)` để tăng tốc lúc dự đoán.
+     - **Tính khoảng cách Euclidean vector hóa (`_compute_distance_matrix`):** Thay 2 vòng `for` bằng công thức ma trận $\|A-B\|^2 = \|A\|^2 + \|B\|^2 - 2AB^T$ (`np.dot`), kẹp giá trị âm nhỏ do làm tròn bằng `np.maximum(..., 0.0)` rồi lấy `np.sqrt`.
+     - **Tìm $k$ láng giềng & suy đoán (`predict`):**
+       1. Dùng `np.argpartition(dist_matrix, kth=k_eff - 1, axis=1)[:, :k_eff]` để lấy nhanh chỉ số $k$ mẫu gần nhất (không cần sort toàn mảng).
+       2. Với `weights='distance'`, tính trọng số nghịch đảo khoảng cách `inv_weights = 1.0 / (knn_dists + 1e-8)` và trả về trung bình có trọng số `sum(inv_weights * knn_targets) / sum(inv_weights)`.
+  3. **Kiểm chứng:** Viết thêm bộ hàm đo (`mae_scratch`, `rmse_scratch`, `r2_scratch`), kiểm thử unit test trong `test_algorithms.py` / `myapp/tests.py`, và chạy `train_compare.py` để so sánh tự động đóng gói `best_model.pkl`.
