@@ -160,3 +160,19 @@
      - *Yêu cầu cốt lõi của đồ án là cài đặt 100% From Scratch bằng NumPy (không dùng `scikit-learn`):* Tự viết SVR (giải tối ưu bậc hai) hay XGBoost/Random Forest nhiều tầng cây rẽ nhánh phức tạp, khó kiểm chứng từng bước toán học khi bảo vệ. Ngược lại, **Linear Regression (Gradient Descent)** và **K-NN (khoảng cách Euclidean vector hóa)** có toán học tinh gọn, minh bạch để tự cài đặt hoàn chỉnh trong `ml_algorithms.py`.
      - *Đối chứng 2 trường phái rõ rệt nhất:* Một bên là mô hình tham số tuyến tính toàn cục (`Linear`), một bên là phi tham số cục bộ/phi tuyến (`K-NN`), cùng tận dụng chuẩn hóa Z-score (`StandardScalerScratch`) và vừa khít với dữ liệu ít chiều (`11` cột), cỡ vừa (`3.169` mẫu Train).
      - *(Ghi chú mở rộng nếu thầy hỏi thêm:)* Ngoài thực tế khi được dùng thư viện, Random Forest hoặc XGBoost có thể cho độ chính xác cao hơn trên dữ liệu bảng; đây cũng là hướng nâng cấp hợp lý cho đồ án.
+
+## 13. Baseline là gì, tác dụng và lý do cần Baseline?
+- **Ngày:** 2026-11-30
+- **Trả lời:**
+  1. **Baseline là gì?**
+     - **Baseline (Mô hình chuẩn cơ sở / Mốc sàn)** là mô hình đơn giản, dễ cài đặt và chạy nhanh nhất được xây dựng đầu tiên để tạo ra **một mức điểm chuẩn tối thiểu (benchmark)** cho bài toán.
+     - Trong dự án này, `LinearRegressionScratch` đóng vai trò là **Baseline thuật toán** (`Test RMSE = 0.7794`, `Test MAE = 0.5974`, `Test R2 = 26.03%`); ngoài ra còn có mức sàn ngây thơ là đoán mọi chai bằng điểm trung bình $\bar{y}$ (tương ứng `R2 = 0%`).
+  2. **Tác dụng của Baseline:**
+     - **Làm thước đo đối chứng:** Kiểm chứng xem mô hình linh hoạt hơn (`KNNRegressorScratch k=15`: `Test RMSE = 0.7561`, `Test R2 = 30.37%`) có thực sự tốt hơn mô hình đơn giản nhất hay không.
+     - **Kiểm tra lỗi quy trình (Sanity Check):** Nếu đến cả Baseline đơn giản còn ra kết quả tệ hơn đoán mò ($R^2 < 0$), ta phát hiện ngay lỗi ở khâu tiền xử lý, chia Train/Test hoặc chuẩn hóa dữ liệu.
+     - **Nhận diện bản chất dữ liệu:** Việc `K-NN` vượt qua mốc `Linear Regression` (`+4.34%` $R^2$) là bằng chứng thực nghiệm xác nhận dữ liệu có quy luật phi tuyến tính.
+     - **Cân nhắc đánh đổi chi phí – hiệu quả:** Biết mô hình mới tăng được bao nhiêu độ chính xác so với độ phức tạp bỏ ra.
+  3. **Lý do bắt buộc phải có Baseline:**
+     - **Tránh con số "vô nghĩa":** Nói một mô hình đạt `RMSE = 0.7561` là vô nghĩa nếu không có mốc để so là tốt hơn cái gì.
+     - **Tránh phức tạp hóa không cần thiết (Over-engineering):** Nếu mô hình đơn giản đã giải quyết tốt bài toán thì không cần dùng mô hình nặng nề tốn tài nguyên.
+     - **Chuẩn hóa quy trình thử nghiệm khoa học:** Giúp đảm bảo bộ khung chia dữ liệu, chuẩn hóa và hàm đo `MAE`, `RMSE`, `R2` chạy đúng trước khi so sánh nhiều mô hình nâng cao hơn.
